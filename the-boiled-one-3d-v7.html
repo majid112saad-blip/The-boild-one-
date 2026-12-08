@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>The Boiled One - لعبة 3D (جمع الكيك)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #07080c;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #f3f4f6;
+      touch-action: none;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .panel {
+      background: rgba(12, 13, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+    .barWrap { min-width: 170px; }
+    .barBg {
+      width: 100%;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    #stressBar {
+      width: 0%;
+      height: 100%;
+      background: #dc2626;
+      transition: width 0.08s linear;
+    }
+    #staminaBar {
+      width: 100%;
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.08s linear, background-color 0.2s ease;
+    }
+    #statusBanner {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(127, 29, 29, 0.92);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      display: none;
+      z-index: 12;
+      white-space: nowrap;
+    }
+    .fullScreenModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 6, 10, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+      padding: 20px;
+      z-index: 25;
+    }
+    .fullScreenModal h1 { font-size: 30px; color: #f87171; }
+    .fullScreenModal p { max-width: 440px; line-height: 1.7; color: #d1d5db; }
+    .primaryBtn {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 13px 28px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(220, 38, 38, 0.45);
+    }
+    .primaryBtn:hover { background: #b91c1c; }
+    #overlay { display: none; }
+    #controls {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(2, 54px);
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .actionBtns {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+      border-radius: 14px;
+      font-size: 19px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .btn:active, .btn.active {
+      background: rgba(56, 189, 248, 0.45);
+      border-color: #38bdf8;
+    }
+    .circleBtn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      font-size: 15px;
+    }
+    #vhsNoise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.05) 0px,
+        rgba(255, 255, 255, 0.05) 2px,
+        transparent 2px,
+        transparent 5px
+      );
+      z-index: 8;
+    }
+    #redFlash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 28%, rgba(185, 28, 28, 0.65) 78%, rgba(90, 0, 0, 0.88) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 7;
+    }
+    #jumpscareOverlay {
+      position: fixed;
+      inset: 0;
+      background: #050000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 30;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    #jumpscareFace {
+      font-size: clamp(64px, 18vw, 180px);
+      line-height: 1;
+      color: #ef4444;
+      text-shadow: 0 0 35px #dc2626, 6px 0 #fff, -6px 0 #7f1d1d;
+      transform: scale(1.1);
+      animation: jsShake 0.06s infinite alternate;
+      user-select: none;
+    }
+    #jumpscareText {
+      margin-top: 14px;
+      color: #fca5a5;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+    @keyframes jsShake {
+      0% { transform: translate(-8px, 6px) scale(1.12) rotate(-3deg); }
+      100% { transform: translate(8px, -6px) scale(1.22) rotate(3deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="vhsNoise"></div>
+  <div id="redFlash"></div>
+  <div id="jumpscareOverlay">
+    <div id="jumpscareFace">⊗_⊗</div>
+    <div id="jumpscareText">HE SEES YOU</div>
+  </div>
+
+  <!-- شاشة البداية لتفعيل الصوت -->
+  <div id="startScreen" class="fullScreenModal">
+    <h1>THE BOILED ONE</h1>
+    <p>اجمع 5 قطع كيك مضيئة وسط الظلام قبل أن يمسك بك. انتبه لعدّاد الستامينا عند الركض، وإذا رآك سيصرخ ويطاردك!</p>
+    <button id="startBtn" class="primaryBtn">ابدأ اللعب (مع الصوت)</button>
+  </div>
+
+  <div id="hud">
+    <div class="panel">الكيك: <span id="collected">0</span> / <span id="goal">5</span></div>
+
+    <div class="panel barWrap">
+      الستامينا (Shift): <span id="staminaPct">100%</span>
+      <div class="barBg"><div id="staminaBar"></div></div>
+    </div>
+
+    <div class="panel barWrap">
+      التوتر: <span id="stressPct">0%</span>
+      <div class="barBg"><div id="stressBar"></div></div>
+    </div>
+
+    <div class="panel">WASD + Shift ركض + Space قفز + سحب/ماوس للكاميرا</div>
+  </div>
+
+  <div id="statusBanner">لقد رآك! اهرب!</div>
+
+  <div id="overlay" class="fullScreenModal">
+    <h1 id="endTitle">انتهت المحاولة</h1>
+    <p id="endDesc">أمسك بك The Boiled One في الظلام.</p>
+    <button id="restartBtn" class="primaryBtn">إعادة المحاولة</button>
+  </div>
+
+  <div id="controls">
+    <div class="dpad">
+      <div></div>
+      <button class="btn" data-key="up">▲</button>
+      <div></div>
+      <button class="btn" data-key="left">◀</button>
+      <button class="btn" data-key="down">▼</button>
+      <button class="btn" data-key="right">▶</button>
+    </div>
+    <div class="actionBtns">
+      <button class="btn circleBtn" id="sprintBtn">ركض</button>
+      <button class="btn circleBtn" id="jumpBtn">قفز</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    // ==========================================
+    // 1. نظام الصوتيات (Web Audio API)
+    // ==========================================
+    let audioCtx = null;
+    let ambientStarted = false;
+    let heartbeatTimer = 0;
+    let lastScreamTime = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      if (!ambientStarted) {
+        startBackgroundAmbience();
+        ambientStarted = true;
+      }
+    }
+
+    function startBackgroundAmbience() {
+      const now = audioCtx.currentTime;
+
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const masterGain = audioCtx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(44, now);
+
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(46.5, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(140, now);
+
+      masterGain.gain.setValueAtTime(0.14, now);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      osc1.start();
+      osc2.start();
+    }
+
+    function playHeartbeat(intensity) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(75, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+
+      const vol = Math.min(0.35, 0.08 + intensity * 0.25);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    }
+
+    function playMonsterScream() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (now - lastScreamTime < 4.5) return;
+      lastScreamTime = now;
+
+      const duration = 1.45;
+
+      const oscA = audioCtx.createOscillator();
+      const oscB = audioCtx.createOscillator();
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      const distortion = audioCtx.createWaveShaper();
+      const screamGain = audioCtx.createGain();
+
+      oscA.type = 'sawtooth';
+      oscA.frequency.setValueAtTime(620, now);
+      oscA.frequency.exponentialRampToValueAtTime(980, now + 0.25);
+      oscA.frequency.exponentialRampToValueAtTime(380, now + duration);
+
+      oscB.type = 'square';
+      oscB.frequency.setValueAtTime(645, now);
+      oscB.frequency.exponentialRampToValueAtTime(1030, now + 0.25);
+      oscB.frequency.exponentialRampToValueAtTime(340, now + duration);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(28, now);
+      lfoGain.gain.setValueAtTime(55, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscA.frequency);
+      lfoGain.connect(oscB.frequency);
+
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 256 - 1;
+        curve[i] = Math.tanh(x * 4);
+      }
+      distortion.curve = curve;
+
+      screamGain.gain.setValueAtTime(0.01, now);
+      screamGain.gain.linearRampToValueAtTime(0.32, now + 0.08);
+      screamGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      oscA.connect(distortion);
+      oscB.connect(distortion);
+      distortion.connect(screamGain);
+      screamGain.connect(audioCtx.destination);
+
+      oscA.start(now);
+      oscB.start(now);
+      lfo.start(now);
+
+      oscA.stop(now + duration);
+      oscB.stop(now + duration);
+      lfo.stop(now + duration);
+    }
+
+    function playCollectSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.2);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+
+    // ==========================================
+    // 2. إعداد المشهد ثلاثي الأبعاد (Three.js)
+    // ==========================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x030305);
+    scene.fog = new THREE.FogExp2(0x030305, 0.072);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0x374151, 0.22);
+    scene.add(ambient);
+
+    // إضاءة محدودة حول اللاعب + كشاف أمامي يوجّه نظرك في الظلام
+    const playerLight = new THREE.PointLight(0xfef08a, 1.45, 9.5);
+    scene.add(playerLight);
+
+    const flashLight = new THREE.SpotLight(0xfffbeb, 4.8, 22, Math.PI / 5.2, 0.55, 1.4);
+    scene.add(flashLight);
+    const flashTarget = new THREE.Object3D();
+    scene.add(flashTarget);
+    flashLight.target = flashTarget;
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(54, 54),
+      new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(54, 27, 0x27272a, 0x18181b);
+    scene.add(grid);
+
+    const pillars = [];
+    const pillarGeo = new THREE.BoxGeometry(1.6, 5, 1.6);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1b1d26, roughness: 0.8 });
+    [
+      [-8, -8], [8, -8], [-8, 8], [8, 8],
+      [0, -14], [0, 14], [-14, 0], [14, 0]
+    ].forEach(([x, z]) => {
+      const p = new THREE.Mesh(pillarGeo, pillarMat);
+      p.position.set(x, 2.5, z);
+      scene.add(p);
+      pillars.push(p);
+    });
+
+    // بناء شخصية اللاعب بشكل ولد (رأس بشعر، عيون، تيشيرت، بنطال، ذراعان وقدمان)
+    const player = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+
+    // الجذع (تيشيرت)
+    const playerTorso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.82, 0.42), shirtMat);
+    playerTorso.position.y = 1.05;
+    player.add(playerTorso);
+
+    // الرأس
+    const playerHead = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), skinMat);
+    playerHead.position.y = 1.82;
+    player.add(playerHead);
+
+    // الشعر (قصة ولد)
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.22, 0.66), hairMat);
+    hairTop.position.set(0, 2.16, 0);
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.36, 0.14), hairMat);
+    hairBack.position.set(0, 1.92, 0.28);
+    const hairFringe = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.14, 0.12), hairMat);
+    hairFringe.position.set(0, 2.02, -0.28);
+    player.add(hairTop, hairBack, hairFringe);
+
+    // العينان (تواجه الاتجاه الأمامي -Z)
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const pLeftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.04), eyeWhiteMat);
+    const pRightEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.04), eyeWhiteMat);
+    pLeftEye.position.set(-0.15, 1.85, -0.32);
+    pRightEye.position.set(0.15, 1.85, -0.32);
+    const pLeftPupil = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.05), pupilMat);
+    const pRightPupil = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.05), pupilMat);
+    pLeftPupil.position.set(-0.15, 1.85, -0.33);
+    pRightPupil.position.set(0.15, 1.85, -0.33);
+    player.add(pLeftEye, pRightEye, pLeftPupil, pRightPupil);
+
+    // الذراعان (بمحاور دوران من الكتف للحركة الطبيعية)
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.52, 1.38, 0);
+    const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.26), skinMat);
+    leftArmMesh.position.y = -0.32;
+    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.28), shirtMat);
+    leftSleeve.position.y = -0.08;
+    leftArmPivot.add(leftArmMesh, leftSleeve);
+
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.52, 1.38, 0);
+    const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.26), skinMat);
+    rightArmMesh.position.y = -0.32;
+    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.28), shirtMat);
+    rightSleeve.position.y = -0.08;
+    rightArmPivot.add(rightArmMesh, rightSleeve);
+    player.add(leftArmPivot, rightArmPivot);
+
+    // القدمان (بمحاور دوران من الورك للمشي والركض)
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(-0.2, 0.64, 0);
+    const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.32), pantsMat);
+    leftLegMesh.position.y = -0.27;
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.38), shoeMat);
+    leftShoe.position.set(0, -0.58, -0.04);
+    leftLegPivot.add(leftLegMesh, leftShoe);
+
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(0.2, 0.64, 0);
+    const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.32), pantsMat);
+    rightLegMesh.position.y = -0.27;
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.38), shoeMat);
+    rightShoe.position.set(0, -0.58, -0.04);
+    rightLegPivot.add(rightLegMesh, rightShoe);
+    player.add(leftLegPivot, rightLegPivot);
+
+    player.position.set(0, 0.65, 12);
+    scene.add(player);
+
+    // بناء وحش The Boiled One بشكل أكثر طولاً، التواءً، ورعباً
+    const boiledOne = new THREE.Group();
+    const fleshMat = new THREE.MeshStandardMaterial({
+      color: 0x4a251d,
+      roughness: 0.85,
+      emissive: 0x3b0707,
+      emissiveIntensity: 0.55
+    });
+    const darkFleshMat = new THREE.MeshStandardMaterial({
+      color: 0x260d0a,
+      roughness: 0.9,
+      emissive: 0x1a0303,
+      emissiveIntensity: 0.4
+    });
+    const needleMat = new THREE.MeshStandardMaterial({
+      color: 0xe7e5e4,
+      roughness: 0.2,
+      metalness: 0.85
+    });
+    const bloodGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    const voidEyeMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+
+    // ضوء أحمر خافت ينبعث من الوحش في الظلام
+    const monsterLight = new THREE.PointLight(0xdc2626, 2.6, 12);
+    monsterLight.position.set(0, 2.6, 0.6);
+    boiledOne.add(monsterLight);
+
+    // قوام طويل نحيل ومنحنٍ قليلاً للأمام
+    const spineGroup = new THREE.Group();
+    spineGroup.position.set(0, 0, 0);
+    spineGroup.rotation.x = 0.14;
+
+    const lowerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 1.5, 10), darkFleshMat);
+    lowerTorso.position.y = 0.75;
+    const upperTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.16, 1.6, 10), fleshMat);
+    upperTorso.position.y = 2.15;
+    upperTorso.rotation.z = 0.06;
+
+    // أضلاع/نتوءات بارزة على الصدر والظهر
+    for (let r = 0; r < 5; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.24 - r * 0.02, 0.032, 6, 12, Math.PI * 1.2), darkFleshMat);
+      rib.position.set(0, 1.65 + r * 0.22, 0.04);
+      rib.rotation.x = Math.PI / 2 - 0.15;
+      rib.rotation.z = -Math.PI * 0.1;
+      spineGroup.add(rib);
+    }
+
+    // ذراعان طويلتان جداً ومرتخيتان بأصابع حادة
+    const mLeftArm = new THREE.Group();
+    mLeftArm.position.set(-0.34, 2.75, 0.05);
+    mLeftArm.rotation.z = 0.16;
+    const mLeftArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 2.35, 8), fleshMat);
+    mLeftArmMesh.position.y = -1.15;
+    const mLeftClaw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.36, 5), needleMat);
+    mLeftClaw.position.set(0, -2.42, 0.05);
+    mLeftClaw.rotation.x = Math.PI;
+    mLeftArm.add(mLeftArmMesh, mLeftClaw);
+
+    const mRightArm = new THREE.Group();
+    mRightArm.position.set(0.34, 2.75, 0.05);
+    mRightArm.rotation.z = -0.16;
+    const mRightArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 2.35, 8), fleshMat);
+    mRightArmMesh.position.y = -1.15;
+    const mRightClaw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.36, 5), needleMat);
+    mRightClaw.position.set(0, -2.42, 0.05);
+    mRightClaw.rotation.x = Math.PI;
+    mRightArm.add(mRightArmMesh, mRightClaw);
+
+    spineGroup.add(lowerTorso, upperTorso, mLeftArm, mRightArm);
+    boiledOne.add(spineGroup);
+
+    // الرأس المشوّه الطويل مع فم واسع مظلم وعيون حمراء حادة
+    const monsterHeadGroup = new THREE.Group();
+    monsterHeadGroup.position.set(0, 3.35, 0.15);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), fleshMat);
+    head.scale.set(0.88, 1.35, 1.02);
+    monsterHeadGroup.add(head);
+
+    // نتوءات لحمية مشوّهة حول الرأس
+    const lump1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), darkFleshMat);
+    lump1.position.set(-0.32, 0.18, 0.18);
+    const lump2 = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), darkFleshMat);
+    lump2.position.set(0.34, -0.05, 0.12);
+    const lump3 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), fleshMat);
+    lump3.position.set(0.08, 0.48, -0.1);
+    monsterHeadGroup.add(lump1, lump2, lump3);
+
+    // فم مفتوح مظلم يبرز منه أسنان/إبر حادة
+    const mouthVoid = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), voidEyeMat);
+    mouthVoid.scale.set(1.15, 1.45, 0.45);
+    mouthVoid.position.set(0, -0.22, 0.38);
+    monsterHeadGroup.add(mouthVoid);
+
+    const toothGeo = new THREE.ConeGeometry(0.032, 0.18, 5);
+    for (let t = -2; t <= 2; t++) {
+      const topTooth = new THREE.Mesh(toothGeo, needleMat);
+      topTooth.position.set(t * 0.075, -0.08, 0.48);
+      topTooth.rotation.x = Math.PI;
+      const botTooth = new THREE.Mesh(toothGeo, needleMat);
+      botTooth.position.set(t * 0.07, -0.36, 0.46);
+      monsterHeadGroup.add(topTooth, botTooth);
+    }
+
+    // عيون حمراء متوهجة داخل تجاويف غائرة
+    const socketGeo = new THREE.SphereGeometry(0.11, 8, 8);
+    const leftSocket = new THREE.Mesh(socketGeo, voidEyeMat);
+    const rightSocket = new THREE.Mesh(socketGeo, voidEyeMat);
+    leftSocket.position.set(-0.18, 0.12, 0.42);
+    rightSocket.position.set(0.18, 0.12, 0.42);
+
+    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bloodGlowMat);
+    const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bloodGlowMat);
+    leftEye.position.set(-0.18, 0.12, 0.49);
+    rightEye.position.set(0.18, 0.12, 0.49);
+    monsterHeadGroup.add(leftSocket, rightSocket, leftEye, rightEye);
+
+    // إبر طويلة حادة خارجة من الرأس في اتجاهات متعددة
+    const needleGeo = new THREE.ConeGeometry(0.032, 1.05, 6);
+    const headNeedles = [
+      { pos: [0, 0.85, 0.05], rot: [0.15, 0, 0] },
+      { pos: [-0.55, 0.45, 0.1], rot: [0.2, 0, 0.95] },
+      { pos: [0.55, 0.45, 0.1], rot: [0.2, 0, -0.95] },
+      { pos: [-0.62, 0.05, 0.05], rot: [0, 0, 1.35] },
+      { pos: [0.62, 0.05, 0.05], rot: [0, 0, -1.35] },
+      { pos: [-0.42, 0.65, -0.25], rot: [-0.35, 0, 0.75] },
+      { pos: [0.42, 0.65, -0.25], rot: [-0.35, 0, -0.75] },
+      { pos: [0, 0.25, -0.58], rot: [-1.15, 0, 0] }
+    ];
+    headNeedles.forEach(cfg => {
+      const n = new THREE.Mesh(needleGeo, needleMat);
+      n.position.set(...cfg.pos);
+      n.rotation.set(...cfg.rot);
+      monsterHeadGroup.add(n);
+    });
+
+    boiledOne.add(monsterHeadGroup);
+
+    // إبر بارزة من الظهر والكتفين
+    const backNeedleGeo = new THREE.ConeGeometry(0.035, 0.9, 6);
+    [
+      { pos: [-0.28, 2.55, -0.25], rot: [-0.95, 0, 0.45] },
+      { pos: [0.28, 2.55, -0.25], rot: [-0.95, 0, -0.45] },
+      { pos: [0, 2.15, -0.32], rot: [-1.25, 0, 0] }
+    ].forEach(cfg => {
+      const n = new THREE.Mesh(backNeedleGeo, needleMat);
+      n.position.set(...cfg.pos);
+      n.rotation.set(...cfg.rot);
+      boiledOne.add(n);
+    });
+
+    boiledOne.position.set(0, 0, -15);
+    scene.add(boiledOne);
+
+    const goalCount = 5;
+    const collectibles = [];
+    const cakeBaseMat = new THREE.MeshStandardMaterial({
+      color: 0xf4a261,
+      roughness: 0.65,
+      emissive: 0x7c2d12,
+      emissiveIntensity: 0.28
+    });
+    const icingMat = new THREE.MeshStandardMaterial({
+      color: 0xff758f,
+      roughness: 0.35,
+      emissive: 0x9d174d,
+      emissiveIntensity: 0.35
+    });
+    const creamMat = new THREE.MeshStandardMaterial({
+      color: 0xfff1f2,
+      roughness: 0.4,
+      emissive: 0x881337,
+      emissiveIntensity: 0.15
+    });
+    const cherryMat = new THREE.MeshStandardMaterial({
+      color: 0xe11d48,
+      roughness: 0.2,
+      emissive: 0x9f1239,
+      emissiveIntensity: 0.5
+    });
+
+    function createCakeMesh() {
+      const cake = new THREE.Group();
+
+      // طبقة الكيك السفلية
+      const bottomLayer = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.28, 18), cakeBaseMat);
+      bottomLayer.position.y = -0.14;
+
+      // طبقة كريمة وسطى
+      const midCream = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.08, 18), creamMat);
+      midCream.position.y = 0.04;
+
+      // طبقة الكيك العلوية والتغليفة الوردية
+      const topIcing = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.43, 0.22, 18), icingMat);
+      topIcing.position.y = 0.19;
+
+      // كرزة علوية تلمع في الظلام
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), cherryMat);
+      cherry.position.y = 0.36;
+
+      // حبات كريمة صغيرة حول الكيكة
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        const swirl = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), creamMat);
+        swirl.position.set(Math.cos(ang) * 0.3, 0.31, Math.sin(ang) * 0.3);
+        cake.add(swirl);
+      }
+
+      cake.add(bottomLayer, midCream, topIcing, cherry);
+      return cake;
+    }
+
+    function spawnCollectibles() {
+      collectibles.forEach(c => scene.remove(c));
+      collectibles.length = 0;
+      for (let i = 0; i < goalCount; i++) {
+        const item = createCakeMesh();
+        item.position.set(
+          (Math.random() - 0.5) * 40,
+          0.9,
+          (Math.random() - 0.5) * 40
+        );
+        scene.add(item);
+        collectibles.push(item);
+      }
+    }
+    spawnCollectibles();
+
+    const input = { up: false, down: false, left: false, right: false, sprint: false };
+    let velocityY = 0;
+    let camYaw = 0;       // دوران الكاميرا أفقياً حول اللاعب
+    let camPitch = 0.52;  // زاوية ارتفاع الكاميرا
+    const camDistance = 10.5;
+    let isDraggingCam = false;
+    let camPointerId = null;
+    let lastCamX = 0;
+    let lastCamY = 0;
+    let isGrounded = true;
+    let collectedCount = 0;
+    let stress = 0;
+    let stamina = 100;
+    let exhausted = false;
+    let freezeTimer = 0;
+    let gameStarted = false;
+    let gameOver = false;
+    let monsterSpottedPlayer = false;
+
+    const collectedEl = document.getElementById('collected');
+    const goalEl = document.getElementById('goal');
+    const staminaPctEl = document.getElementById('staminaPct');
+    const staminaBarEl = document.getElementById('staminaBar');
+    const stressPctEl = document.getElementById('stressPct');
+    const stressBarEl = document.getElementById('stressBar');
+    const statusBanner = document.getElementById('statusBanner');
+    const vhsNoise = document.getElementById('vhsNoise');
+    const redFlash = document.getElementById('redFlash');
+    const jumpscareOverlay = document.getElementById('jumpscareOverlay');
+    let jumpscareTimeout = null;
+    let glitchTimer = 0;
+
+    function triggerJumpscare(durationMs = 550) {
+      if (jumpscareTimeout) clearTimeout(jumpscareTimeout);
+      jumpscareOverlay.style.display = 'flex';
+      jumpscareTimeout = setTimeout(() => {
+        jumpscareOverlay.style.display = 'none';
+      }, durationMs);
+    }
+    const startScreen = document.getElementById('startScreen');
+    const overlay = document.getElementById('overlay');
+    const endTitle = document.getElementById('endTitle');
+    const endDesc = document.getElementById('endDesc');
+    const sprintBtn = document.getElementById('sprintBtn');
+    goalEl.textContent = goalCount;
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      initAudio();
+      startScreen.style.display = 'none';
+      gameStarted = true;
+    });
+
+    function jump() {
+      if (gameStarted && isGrounded && freezeTimer <= 0 && !gameOver) {
+        velocityY = 0.22;
+        isGrounded = false;
+      }
+    }
+
+    // في نظام إحداثيات Three.js والكاميرا خلف اللاعب (+Z نحو المشاهد):
+    // اليسار على الشاشة هو (-X) واليمين على الشاشة هو (+X)
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') input.up = true;
+      if (k === 's' || e.key === 'ArrowDown') input.down = true;
+      if (k === 'a' || e.key === 'ArrowLeft') input.left = true;
+      if (k === 'd' || e.key === 'ArrowRight') input.right = true;
+      if (e.key === 'Shift') input.sprint = true;
+      if (e.code === 'Space') jump();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') input.up = false;
+      if (k === 's' || e.key === 'ArrowDown') input.down = false;
+      if (k === 'a' || e.key === 'ArrowLeft') input.left = false;
+      if (k === 'd' || e.key === 'ArrowRight') input.right = false;
+      if (e.key === 'Shift') input.sprint = false;
+    });
+
+    document.querySelectorAll('[data-key]').forEach((btn) => {
+      const dir = btn.dataset.key;
+      btn.addEventListener('pointerdown', () => input[dir] = true);
+      btn.addEventListener('pointerup', () => input[dir] = false);
+      btn.addEventListener('pointerleave', () => input[dir] = false);
+    });
+
+    sprintBtn.addEventListener('pointerdown', () => {
+      input.sprint = true;
+      sprintBtn.classList.add('active');
+    });
+    const stopSprintTouch = () => {
+      input.sprint = false;
+      sprintBtn.classList.remove('active');
+    };
+    sprintBtn.addEventListener('pointerup', stopSprintTouch);
+    sprintBtn.addEventListener('pointerleave', stopSprintTouch);
+
+    document.getElementById('jumpBtn').addEventListener('pointerdown', jump);
+
+    // تحريك الكاميرا بالسحب بالماوس أو اللمس خارج أزرار التحكم
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!gameStarted || gameOver) return;
+      if (isDraggingCam) return;
+      isDraggingCam = true;
+      camPointerId = e.pointerId;
+      lastCamX = e.clientX;
+      lastCamY = e.clientY;
+      try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!isDraggingCam || e.pointerId !== camPointerId) return;
+      const dx = e.clientX - lastCamX;
+      const dy = e.clientY - lastCamY;
+      lastCamX = e.clientX;
+      lastCamY = e.clientY;
+      camYaw -= dx * 0.0075;
+      camPitch = Math.max(0.18, Math.min(1.18, camPitch + dy * 0.0065));
+    });
+
+    const stopCamDrag = (e) => {
+      if (!isDraggingCam) return;
+      if (e && camPointerId !== null && e.pointerId !== camPointerId) return;
+      isDraggingCam = false;
+      camPointerId = null;
+    };
+    renderer.domElement.addEventListener('pointerup', stopCamDrag);
+    renderer.domElement.addEventListener('pointercancel', stopCamDrag);
+
+    function endGame(won, title, desc) {
+      gameOver = true;
+      endTitle.textContent = title;
+      endTitle.style.color = won ? '#4ade80' : '#f87171';
+      endDesc.textContent = desc;
+      overlay.style.display = 'flex';
+    }
+
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      initAudio();
+      player.position.set(0, 0.65, 12);
+      boiledOne.position.set(0, 0, -15);
+      velocityY = 0;
+      isGrounded = true;
+      collectedCount = 0;
+      stress = 0;
+      stamina = 100;
+      camYaw = 0;
+      camPitch = 0.52;
+      exhausted = false;
+      freezeTimer = 0;
+      monsterSpottedPlayer = false;
+      gameOver = false;
+      collectedEl.textContent = '0';
+      statusBanner.style.display = 'none';
+      redFlash.style.opacity = '0';
+      overlay.style.display = 'none';
+      spawnCollectibles();
+    });
+
+    function hasLineOfSight(fromPos, toPos) {
+      const dir = new THREE.Vector3().subVectors(toPos, fromPos);
+      const dist = dir.length();
+      dir.normalize();
+      const raycaster = new THREE.Raycaster(
+        new THREE.Vector3(fromPos.x, 1.5, fromPos.z),
+        new THREE.Vector3(dir.x, 0, dir.z),
+        0,
+        dist
+      );
+      const hits = raycaster.intersectObjects(pillars);
+      return hits.length === 0;
+    }
+
+    const walkSpeed = 0.14;
+    const sprintSpeed = 0.25;
+    const tiredSpeed = 0.10;
+    const bounds = 24;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!gameStarted || gameOver) {
+        renderer.render(scene, camera);
+        return;
+      }
+
+      let moveX = 0;
+      let moveZ = 0;
+      if (input.up) moveZ -= 1;
+      if (input.down) moveZ += 1;
+      // يسار الشاشة = -X ، يمين الشاشة = +X
+      if (input.left) moveX -= 1;
+      if (input.right) moveX += 1;
+      const isMoving = moveX !== 0 || moveZ !== 0;
+
+      const canSprint = input.sprint && isMoving && !exhausted && stamina > 0 && freezeTimer <= 0;
+      if (canSprint) {
+        stamina = Math.max(0, stamina - 0.55);
+        if (stamina === 0) exhausted = true;
+      } else {
+        const regenRate = isMoving ? 0.22 : 0.42;
+        stamina = Math.min(100, stamina + regenRate);
+        if (exhausted && stamina >= 30) exhausted = false;
+      }
+
+      const staminaRounded = Math.round(stamina);
+      staminaPctEl.textContent = exhausted ? `${staminaRounded}% (مرهق)` : `${staminaRounded}%`;
+      staminaBarEl.style.width = `${staminaRounded}%`;
+      staminaBarEl.style.backgroundColor = exhausted ? '#f59e0b' : (canSprint ? '#38bdf8' : '#22c55e');
+
+      if (freezeTimer > 0) {
+        freezeTimer -= 1 / 60;
+      } else if (isMoving) {
+        const len = Math.hypot(moveX, moveZ);
+        const rawX = moveX / len;
+        const rawZ = moveZ / len;
+        // تحويل اتجاه الحركة ليكون متوافقاً مع دوران الكاميرا الحالي
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const worldMoveX = rawX * cosY + rawZ * sinY;
+        const worldMoveZ = -rawX * sinY + rawZ * cosY;
+
+        const currentSpeed = canSprint ? sprintSpeed : (exhausted ? tiredSpeed : walkSpeed);
+        player.position.x += worldMoveX * currentSpeed;
+        player.position.z += worldMoveZ * currentSpeed;
+        // المجسم يواجه -Z افتراضياً، لذا نضيف Math.PI عند التوجيه نحو (worldMoveX, worldMoveZ)
+        player.rotation.y = Math.atan2(worldMoveX, worldMoveZ) + Math.PI;
+      }
+
+      // حركة الأرجل والأذرع أثناء المشي أو الركض
+      const swingSpeed = canSprint ? 0.022 : 0.013;
+      const swingAmp = canSprint ? 0.85 : (isMoving ? 0.48 : 0.03);
+      const swingPhase = isMoving ? Math.sin(Date.now() * swingSpeed) * swingAmp : Math.sin(Date.now() * 0.003) * 0.03;
+      leftLegPivot.rotation.x = swingPhase;
+      rightLegPivot.rotation.x = -swingPhase;
+      leftArmPivot.rotation.x = -swingPhase * 0.85;
+      rightArmPivot.rotation.x = swingPhase * 0.85;
+
+      player.position.x = Math.max(-bounds, Math.min(bounds, player.position.x));
+      player.position.z = Math.max(-bounds, Math.min(bounds, player.position.z));
+
+      player.position.y += velocityY;
+      if (player.position.y > 0.65) {
+        velocityY -= 0.011;
+      } else {
+        player.position.y = 0.65;
+        velocityY = 0;
+        isGrounded = true;
+      }
+
+      playerLight.position.set(player.position.x, player.position.y + 2.1, player.position.z);
+      const lookDir = new THREE.Vector3(Math.sin(facingAngle), -0.14, Math.cos(facingAngle)).normalize();
+      flashLight.position.set(player.position.x, player.position.y + 1.55, player.position.z);
+      flashTarget.position.set(
+        player.position.x + lookDir.x * 9,
+        player.position.y + 1.1 + lookDir.y * 9,
+        player.position.z + lookDir.z * 9
+      );
+      // وميض كشاف مرعب لما يقترب الوحش
+      if (dist < 8.5) {
+        flashLight.intensity = Math.random() > 0.16 ? 4.8 : 0.4;
+      } else {
+        flashLight.intensity = 4.6;
+      }
+
+      const toPlayer = new THREE.Vector3().subVectors(player.position, boiledOne.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      const canSeePlayer = dist < 16 && hasLineOfSight(boiledOne.position, player.position);
+
+      if (canSeePlayer) {
+        if (!monsterSpottedPlayer) {
+          playMonsterScream();
+          triggerJumpscare(420);
+          monsterSpottedPlayer = true;
+        }
+        statusBanner.textContent = freezeTimer > 0 ? 'أنت مجمّد من الرعب!' : 'لقد رآك ويصرخ! اهرب!';
+        statusBanner.style.display = 'block';
+        redFlash.style.opacity = (0.65 + Math.abs(Math.sin(Date.now() * 0.025)) * 0.35).toFixed(2);
+      } else {
+        monsterSpottedPlayer = false;
+        if (freezeTimer <= 0) statusBanner.style.display = 'none';
+        redFlash.style.opacity = '0';
+      }
+
+      if (dist > 0.01) {
+        toPlayer.normalize();
+        const baseSpeed = canSeePlayer ? 0.115 : 0.062;
+        const stalkSpeed = baseSpeed + collectedCount * 0.007;
+        boiledOne.position.x += toPlayer.x * stalkSpeed;
+        boiledOne.position.z += toPlayer.z * stalkSpeed;
+        boiledOne.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      }
+
+      // حركة تشنجية وحشية للرأس والذراعين وإضاءة حمراء نابضة
+      const nowMs = Date.now();
+      const shakeAmp = canSeePlayer ? 0.075 : 0.018;
+      boiledOne.position.x += Math.sin(nowMs * 0.065) * shakeAmp;
+      monsterHeadGroup.rotation.z = Math.sin(nowMs * 0.045) * (canSeePlayer ? 0.36 : 0.08);
+      monsterHeadGroup.rotation.x = Math.cos(nowMs * 0.03) * (canSeePlayer ? 0.22 : 0.05);
+      spineGroup.rotation.z = Math.sin(nowMs * 0.012) * 0.09;
+      mLeftArm.rotation.x = Math.sin(nowMs * 0.015) * (canSeePlayer ? 0.55 : 0.16);
+      mRightArm.rotation.x = -Math.sin(nowMs * 0.015) * (canSeePlayer ? 0.55 : 0.16);
+      monsterLight.intensity = (canSeePlayer ? 4.2 : 2.1) + Math.sin(nowMs * 0.035) * 0.9;
+
+      const danger = Math.max(0, 1 - dist / 20);
+      heartbeatTimer += 1 / 60;
+      const beatInterval = Math.max(0.32, 1.1 - danger * 0.75);
+      if (heartbeatTimer >= beatInterval && danger > 0.1) {
+        playHeartbeat(danger);
+        heartbeatTimer = 0;
+      }
+
+      const facingAngle = player.rotation.y - Math.PI;
+      const playerForward = new THREE.Vector3(Math.sin(facingAngle), 0, Math.cos(facingAngle));
+      const monsterDir = new THREE.Vector3().subVectors(boiledOne.position, player.position);
+      monsterDir.y = 0;
+      monsterDir.normalize();
+      const facingMonster = playerForward.dot(monsterDir) > 0.55 && canSeePlayer;
+
+      if (facingMonster || dist < 6) {
+        stress = Math.min(100, stress + (dist < 6 ? 0.95 : 0.55));
+      } else {
+        stress = Math.max(0, stress - 0.35);
+      }
+
+      if (stress >= 100 && freezeTimer <= 0) {
+        freezeTimer = 1.5;
+        stress = 45;
+      }
+
+      const pct = Math.round(stress);
+      stressPctEl.textContent = pct + '%';
+      stressBarEl.style.width = pct + '%';
+      vhsNoise.style.opacity = Math.min(0.7, stress / 130);
+
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        item.rotation.y += 0.04;
+        item.position.y = 0.9 + Math.sin(Date.now() * 0.005 + i) * 0.14;
+
+        if (player.position.distanceTo(item.position) < 1.35) {
+          playCollectSound();
+          scene.remove(item);
+          collectibles.splice(i, 1);
+          collectedCount += 1;
+          collectedEl.textContent = collectedCount;
+
+          if (collectedCount >= goalCount) {
+            endGame(true, 'نجوت من الظلام!', 'جمعت كل قطع الكيك قبل أن يمسك بك The Boiled One.');
+            return;
+          }
+        }
+      }
+
+      // ومضات تشويش عشوائية كل بضع ثوانٍ لرفع التوتر في الظلام
+      glitchTimer += 1 / 60;
+      if (glitchTimer > 5.5 && dist < 14) {
+        glitchTimer = 0;
+        if (Math.random() < 0.45) {
+          triggerJumpscare(150);
+        }
+      }
+
+      if (dist < 1.45) {
+        playMonsterScream();
+        triggerJumpscare(750);
+        endGame(false, 'أمسك بك The Boiled One', 'لم تستطع الهروب من صراخه في الظلام.');
+        return;
+      }
+
+      const camShake = canSeePlayer ? (Math.random() - 0.5) * 0.14 : 0;
+      const distFactor = canSprint ? camDistance + 0.65 : camDistance;
+      const horizDist = Math.cos(camPitch) * distFactor;
+      const vertDist = Math.sin(camPitch) * distFactor;
+      const desiredCamPos = new THREE.Vector3(
+        player.position.x + Math.sin(camYaw) * horizDist + camShake,
+        player.position.y + 1.1 + vertDist + camShake,
+        player.position.z + Math.cos(camYaw) * horizDist
+      );
+      camera.position.lerp(desiredCamPos, 0.16);
+      camera.lookAt(player.position.x, player.position.y + 1.1, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
